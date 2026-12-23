@@ -82,7 +82,7 @@ function useSantaVoice(src) {
 
 export default function App() {
   const [stage, setStage] = useState("intro");
-  const [overlayMounted, setOverlayMounted] = useState(true);
+  const [winter, setWinter] = useState(null);
   const [reading, setReading] = useState(false);
   const [playing, setPlaying] = useState(false);
 
@@ -129,19 +129,30 @@ export default function App() {
     [syncMusic]
   );
 
-  const handleStart = useCallback(() => {
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      primeVoice();
-    }
-    setMusicAllowed(true);
-    setStage("letter");
-  }, [primeVoice, setMusicAllowed]);
+  const handleIntroActive = useCallback(
+    (active) => {
+      if (active && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        primeVoice();
+      }
+      setMusicAllowed(active);
+    },
+    [primeVoice, setMusicAllowed]
+  );
 
-  useEffect(() => {
-    if (stage === "intro" || !overlayMounted) return;
-    const t = setTimeout(() => setOverlayMounted(false), 360);
-    return () => clearTimeout(t);
-  }, [stage, overlayMounted]);
+  const handleIntroFinish = useCallback((treeScene) => {
+    if (treeScene) {
+      setWinter({
+        scene: treeScene,
+        tree: treeScene.winterTree,
+        weather: treeScene.weather,
+      });
+    }
+    setStage("letter");
+  }, []);
+
+  const handleArrived = useCallback(() => {
+    setWinter((prev) => (prev ? { tree: prev.tree, weather: prev.weather } : null));
+  }, []);
 
   const toggleMusic = useCallback(() => {
     const el = audioRef.current;
@@ -164,10 +175,10 @@ export default function App() {
     if (stage !== "letter") return;
     const load = () => import("./utils/snowScene3D").catch(() => {});
     if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(load, { timeout: 1200 });
+      const id = window.requestIdleCallback(load, { timeout: 1500 });
       return () => window.cancelIdleCallback(id);
     }
-    const id = window.setTimeout(load, 600);
+    const id = window.setTimeout(load, 800);
     return () => window.clearTimeout(id);
   }, [stage]);
 
@@ -188,28 +199,36 @@ export default function App() {
         <WinterBackground
           intro={stage === "intro"}
           backdropRef={backdropRef}
-          winter={null}
+          winter={winter}
           reading={reading}
-          onArrived={() => {}}
+          onArrived={handleArrived}
         />
       )}
 
-      {overlayMounted && (
+      {stage === "intro" && (
         <StartOverlay
+          words={GIFT_CONFIG.introLines}
           recipientName={GIFT_CONFIG.recipientName}
-          fadingOut={stage !== "intro"}
-          onStart={handleStart}
+          backdropRef={backdropRef}
+          onFinish={handleIntroFinish}
+          onActive={handleIntroActive}
+          hasMusic={Boolean(musicSrc)}
+          playing={playing}
+          toggleMusic={toggleMusic}
         />
       )}
 
-      {stage === "letter" && (
+      {stage === "letter" && !winter?.scene && (
         <>
           <GiftDelivery
             config={GIFT_CONFIG}
             onLaugh={() => playVoice(musicPermRef.current.wanted)}
             onReadingChange={setReading}
             onOpen={() => setMusicAllowed(true)}
-            onNext={() => setStage("final")}
+            onNext={() => {
+              setWinter(null);
+              setStage("final");
+            }}
           />
           {musicSrc && (
             <button

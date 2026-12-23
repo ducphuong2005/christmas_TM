@@ -2354,3 +2354,286 @@ export function createVillageWeather(canvas) {
   return createWeatherController(ctx, createSnowWeather(ctx, isCoarse), 1240, makeStarHaloSprite(), isCoarse);
 }
 
+export function createIntroPlayback(particleCanvas, treeCanvas, isCoarse, onFinish) {
+  const pctx = particleCanvas.getContext("2d");
+  if (!pctx) return null;
+
+  const dotImg = document.createElement("canvas");
+  dotImg.width = dotImg.height = 32;
+  const dctx = dotImg.getContext("2d");
+  dctx.fillStyle = "#fff";
+  dctx.beginPath();
+  dctx.arc(16, 16, 15, 0, FULL_CIRCLE);
+  dctx.fill();
+
+  class Point {
+    constructor(p) {
+      this.x = p.x;
+      this.y = p.y;
+      this.z = p.z;
+      this.a = p.a;
+      this.h = p.h;
+    }
+  }
+
+  class Dot {
+    constructor(x, y) {
+      this.p = new Point({ x, y, z: isCoarse ? 2 : 4, a: 1, h: 0 });
+      this.e = 0.07;
+      this.s = true;
+      this.t = new Point(this.p);
+      this.q = [];
+    }
+    _moveTowards(target) {
+      const dx = this.p.x - target.x;
+      const dy = this.p.y - target.y;
+      if (this.p.h === -1) {
+        this.p.x = target.x;
+        this.p.y = target.y;
+        return true;
+      }
+      if (dx * dx + dy * dy > 1) {
+        this.p.x -= dx * this.e;
+        this.p.y -= dy * this.e;
+      } else {
+        if (!(this.p.h > 0)) return true;
+        this.p.h--;
+      }
+      return false;
+    }
+    move(pt, immediate) {
+      const dist = Math.hypot(this.p.x - pt.x, this.p.y - pt.y);
+      if (!immediate || dist > 1) this.q.push(pt);
+    }
+    render() {
+      if (this._moveTowards(this.t)) {
+        const next = this.q.shift();
+        if (next) {
+          this.t.x = next.x ?? this.p.x;
+          this.t.y = next.y ?? this.p.y;
+          this.t.z = next.z ?? this.p.z;
+          this.t.a = next.a ?? this.p.a;
+          this.p.h = next.h || 0;
+        } else if (!this.s) {
+          this.move(new Point({ x: this.p.x + 50 * Math.random() - 25, y: this.p.y + 50 * Math.random() - 25 }));
+        }
+      }
+      const da = this.p.a - this.t.a;
+      this.p.a = Math.max(0, this.p.a - da * (this.t.a === 0 ? 0.06 : 0.05));
+      const dz = this.p.z - this.t.z;
+      this.p.z = Math.max(0, this.p.z - dz * (this.t.z === 0 ? 0.06 : 0.05));
+
+      const r = this.p.z * (16 / 15);
+      if (
+        this.p.a >= 1 / 255 &&
+        this.p.x + r >= 0 &&
+        this.p.x - r <= particleCanvas.width &&
+        this.p.y + r >= 0 &&
+        this.p.y - r <= particleCanvas.height
+      ) {
+        pctx.globalAlpha = this.p.a;
+        pctx.drawImage(dotImg, this.p.x - r, this.p.y - r, 2 * r, 2 * r);
+      }
+    }
+  }
+
+  function buildWordDots(text) {
+    const c = document.createElement("canvas");
+    const cctx = c.getContext("2d", { willReadFrequently: true });
+    const font = "Avenir, Helvetica Neue, Helvetica, Arial, sans-serif";
+    const baseSize = isCoarse || window.innerWidth < 768 ? 182 : 352;
+    cctx.font = `bold ${baseSize}px ${font}`;
+    const mw = cctx.measureText(text).width || 1;
+    const size = Math.min(baseSize, (0.8 * particleCanvas.width * baseSize) / mw, particleCanvas.height * (/^\d+$/.test(text) ? 0.8 : 0.35));
+    const gap = Math.max(1, Math.min(isCoarse ? 4 : 8, Math.floor(size / 12)));
+    const cw = Math.ceil((mw * size) / baseSize / gap) + 4;
+    const ch = Math.ceil((2 * size) / gap) + 4;
+    c.width = cw;
+    c.height = ch;
+    cctx.font = `bold ${size / gap}px ${font}`;
+    cctx.textAlign = "center";
+    cctx.textBaseline = "middle";
+    cctx.fillText(text, cw / 2, ch / 2);
+
+    const pixels = cctx.getImageData(0, 0, cw, ch).data;
+    const dots = [];
+    let minX = cw,
+      minY = ch,
+      maxX = 0,
+      maxY = 0;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (pixels[(y * cw + x) * 4 + 3] >= 96) {
+          dots.push({ x: x * gap, y: y * gap });
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    return { dots, gap, w: (minX + maxX) * gap, h: (minY + maxY) * gap };
+  }
+
+  const dots = [];
+  function switchShape(shape) {
+    const areaW = particleCanvas.width;
+    const areaH = particleCanvas.height;
+    const ox = areaW / 2 - shape.w / 2;
+    const oy = areaH / 2 - shape.h / 2;
+    const cfg =
+      isCoarse || window.innerWidth < 768
+        ? { minSize: 1, maxSize: 4, minZ: 2, maxZ: 3 }
+        : { minSize: 3, maxSize: 12, minZ: 4, maxZ: 8 };
+
+    if (shape.dots.length > dots.length) {
+      const add = shape.dots.length - dots.length;
+      for (let i = 0; i < add; i++) dots.push(new Dot(areaW / 2, areaH / 2));
+    }
+
+    let idx = 0;
+    while (shape.dots.length > 0) {
+      const pick = Math.floor(Math.random() * shape.dots.length);
+      dots[idx].e = isCoarse ? 0.35 : 0.11;
+      if (dots[idx].s) {
+        dots[idx].move(new Point({ z: Math.random() * (cfg.maxSize - cfg.minSize) + cfg.minSize, a: Math.random(), h: 18 }));
+      } else {
+        dots[idx].move(new Point({ z: Math.random() * cfg.minZ + cfg.minZ, h: 30 }));
+      }
+      dots[idx].s = true;
+      dots[idx].move(
+        new Point({
+          x: shape.dots[pick].x + ox,
+          y: shape.dots[pick].y + oy,
+          a: 1,
+          z: Math.min(cfg.minZ, shape.gap / 2),
+          h: 0,
+        })
+      );
+      shape.dots[pick] = shape.dots[shape.dots.length - 1];
+      shape.dots.pop();
+      idx++;
+    }
+    for (let i = idx; i < dots.length; i++) {
+      if (dots[i].s) {
+        dots[i].move(new Point({ z: Math.random() * (cfg.maxSize - cfg.minSize) + cfg.minSize, a: 0.25 * Math.random() + 0.75, h: 20 }));
+        dots[i].s = false;
+        dots[i].e = 0.04;
+        dots[i].move(new Point({ x: Math.random() * areaW, y: Math.random() * areaH, a: 1, z: Math.random() * cfg.minZ, h: 0 }));
+      }
+    }
+  }
+
+  function fadeOutDots() {
+    const cx = particleCanvas.width / 2;
+    const cy = particleCanvas.height / 2;
+    for (const d of dots) {
+      const a = Math.random() * FULL_CIRCLE;
+      const r = Math.max(particleCanvas.width, particleCanvas.height) * (0.5 + 0.5 * Math.random());
+      d.move(new Point({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a: 0, z: 0, h: 0 }));
+      d.e = 0.1;
+    }
+  }
+
+  const interval = isCoarse ? 1750 : 1850;
+  const cues = [80, 80 + interval, 180 + 2 * interval, 320 + 3 * interval];
+  const totalMs = cues[3] + 1350;
+
+  let treeScene,
+    words,
+    cueIndex,
+    elapsed = 0,
+    lastTs,
+    rafId,
+    running = false;
+
+  function ensureTreeScene() {
+    if (treeScene === undefined) treeScene = createTreeScene(treeCanvas, isCoarse);
+    treeScene?.resize(particleCanvas.width, particleCanvas.height);
+  }
+
+  function resize(w, h) {
+    const wasPortrait = particleCanvas.height > particleCanvas.width;
+    if (particleCanvas.width !== w) particleCanvas.width = w;
+    if (particleCanvas.height !== h) particleCanvas.height = h;
+    treeScene?.resize(w, h);
+    if (wasPortrait !== h > w && cueIndex > 0 && cueIndex <= words?.length) {
+      dots.length = 0;
+      switchShape(buildWordDots(words[cueIndex - 1]));
+    }
+  }
+
+  function prepare(w, h) {
+    resize(w, h);
+    ensureTreeScene();
+    treeScene?.render(0);
+  }
+
+  function loop(now) {
+    const dt = Math.max(0, now - lastTs);
+    lastTs = now;
+    elapsed += dt;
+
+    // Map intro elapsed duration cleanly onto the 9-second procedural tree curve
+    const treeTime = (elapsed / totalMs) * 9;
+    treeScene?.render(treeTime);
+
+    while (cueIndex < cues.length && elapsed >= cues[cueIndex]) {
+      if (cueIndex < words.length) {
+        switchShape(buildWordDots(words[cueIndex]));
+      } else {
+        fadeOutDots();
+      }
+      cueIndex++;
+    }
+    pctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+    for (const d of dots) d.render();
+
+    if (elapsed >= totalMs) {
+      pause();
+      words = null;
+      onFinish?.(treeScene);
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function pause() {
+    running = false;
+    cancelAnimationFrame(rafId);
+  }
+
+  function resume() {
+    if (running || !words) return;
+    running = true;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  return {
+    prepare,
+    resize,
+    start(nextWords, w, h) {
+      pause();
+      words = nextWords;
+      cueIndex = elapsed = 0;
+      dots.length = 0;
+      pctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+      prepare(w, h);
+      resume();
+    },
+    skip() {
+      pause();
+      ensureTreeScene();
+      words = null;
+      onFinish?.(treeScene);
+    },
+    pause,
+    resume,
+    dispose() {
+      pause();
+      words = null;
+    },
+  };
+}
+

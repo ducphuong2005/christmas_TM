@@ -1,4 +1,5 @@
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createIntroPlayback } from "../utils/treeEngine";
 
 function cleanName(name) {
   const s = typeof name === "string" ? name.trim().normalize("NFC") : "";
@@ -80,53 +81,178 @@ function WavingSanta({ className }) {
   );
 }
 
-export default function StartOverlay({ recipientName, fadingOut, onStart }) {
+export default function StartOverlay({
+  words,
+  recipientName,
+  backdropRef,
+  onFinish,
+  onActive,
+  hasMusic,
+  playing,
+  toggleMusic,
+}) {
   const displayRecipient = cleanName(recipientName);
+  const particleCanvasRef = useRef(null);
+  const startFnRef = useRef(null);
+  const skipFnRef = useRef(null);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
     document.body.classList.add("intro-stage");
     return () => document.body.classList.remove("intro-stage");
   }, []);
 
-  return (
-    <section
-      className="start-overlay"
-      id="start-overlay"
-      aria-labelledby="start-title"
-      inert={fadingOut ? "" : undefined}
-    >
-      <div className="start-ornaments" aria-hidden="true">
-        <span className="start-bauble" />
-        <svg className="start-ice-star" viewBox="0 0 120 120" focusable="false">
-          <path fill="#a4cfdc" d="m60 4 15 34 37 4-27 27 7 37-32-18-34 18 8-37L7 42l37-4Z" />
-          <path fill="#f5ffff" d="m60 4 1 57-17-23Z" />
-          <path fill="#d9f5fa" d="M7 42l54 19-27 8Z" />
-          <path fill="#bde2ec" d="m61 61 31 45-32-18Z" />
-          <path fill="#eafcfe" d="m61 61 51-19-37-4Z" />
-          <path fill="#e0f4f9" d="M26 106 61 61 34 69Z" />
-        </svg>
-      </div>
+  useEffect(() => {
+    let idleId;
+    const pCanvas = particleCanvasRef.current;
+    const treeCanvas = backdropRef.current;
+    const isCoarse =
+      matchMedia("(pointer: coarse)").matches ||
+      /Android|iPhone|iPad|iPod|IEMobile/i.test(navigator.userAgent);
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const engine = createIntroPlayback(pCanvas, treeCanvas, isCoarse, onFinish);
 
-      <div className="start-overlay-content">
-        <WavingSanta className="start-santa" />
-        <div className="start-speech">
-          <p className="start-dedication">
-            {`Hô hô hô! Chào cháu${displayRecipient ? " " + displayRecipient : ""}!`}
-          </p>
-          <h1 id="start-title" className="start-title">
-            Giáng sinh đến rồi đấy
-          </h1>
-          <button
-            type="button"
-            id="start-button"
-            className="start-button"
-            disabled={fadingOut}
-            onClick={onStart}
-          >
-            Đi cùng ông <span aria-hidden="true">→</span>
-          </button>
+    let active = false;
+    let pendingWords = null;
+    let prepared = false;
+
+    function doPrepare() {
+      idleId = undefined;
+      if (active || prepared || reducedMotion.matches || document.hidden || !engine) return;
+      engine.prepare(window.innerWidth, window.innerHeight);
+      prepared = true;
+    }
+
+    function handleResize() {
+      if (active) engine?.resize(window.innerWidth, window.innerHeight);
+    }
+
+    function handleVisibility() {
+      if (!active) {
+        if (engine && !prepared && !reducedMotion.matches && !document.hidden && idleId === undefined) {
+          idleId = window.requestIdleCallback
+            ? window.requestIdleCallback(doPrepare, { timeout: 600 })
+            : window.setTimeout(doPrepare, 120);
+        }
+        return;
+      }
+      onActive(!document.hidden);
+      if (document.hidden) {
+        engine?.pause();
+        return;
+      }
+      if (reducedMotion.matches || !engine) {
+        engine?.pause();
+        onFinish();
+        return;
+      }
+      if (pendingWords) {
+        engine.start(pendingWords, window.innerWidth, window.innerHeight);
+        pendingWords = null;
+      } else {
+        handleResize();
+        engine.resume();
+      }
+    }
+
+    startFnRef.current = (wList) => {
+      if (active) return;
+      pendingWords = wList;
+      active = true;
+      setStarted(true);
+      handleVisibility();
+    };
+
+    skipFnRef.current = () => {
+      if (!active) return;
+      engine?.skip();
+    };
+
+    reducedMotion.addEventListener("change", handleVisibility);
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("visibilitychange", handleVisibility);
+    handleVisibility();
+
+    return () => {
+      if (window.requestIdleCallback) window.cancelIdleCallback(idleId);
+      else window.clearTimeout(idleId);
+      engine?.dispose();
+      pCanvas.width = pCanvas.height = 0;
+      startFnRef.current = null;
+      skipFnRef.current = null;
+      reducedMotion.removeEventListener("change", handleVisibility);
+      window.removeEventListener("resize", handleResize);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [backdropRef, onFinish, onActive]);
+
+  return (
+    <>
+      <section
+        className="start-overlay"
+        id="start-overlay"
+        aria-labelledby="start-title"
+        inert={started ? "" : undefined}
+      >
+        <div className="start-ornaments" aria-hidden="true">
+          <span className="start-bauble" />
+          <svg className="start-ice-star" viewBox="0 0 120 120" focusable="false">
+            <path fill="#a4cfdc" d="m60 4 15 34 37 4-27 27 7 37-32-18-34 18 8-37L7 42l37-4Z" />
+            <path fill="#f5ffff" d="m60 4 1 57-17-23Z" />
+            <path fill="#d9f5fa" d="M7 42l54 19-27 8Z" />
+            <path fill="#bde2ec" d="m61 61 31 45-32-18Z" />
+            <path fill="#eafcfe" d="m61 61 51-19-37-4Z" />
+            <path fill="#e0f4f9" d="M26 106 61 61 34 69Z" />
+          </svg>
         </div>
-      </div>
-    </section>
+
+        <div className="start-overlay-content">
+          <WavingSanta className="start-santa" />
+          <div className="start-speech">
+            <p className="start-dedication">
+              {`Hô hô hô! Chào cháu${displayRecipient ? " " + displayRecipient : ""}!`}
+            </p>
+            <h1 id="start-title" className="start-title">
+              Giáng sinh đến rồi đấy
+            </h1>
+            <button
+              type="button"
+              id="start-button"
+              className="start-button"
+              disabled={started}
+              onClick={() => startFnRef.current?.(words)}
+            >
+              Đi cùng ông <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <canvas
+        ref={particleCanvasRef}
+        className="canvas"
+        style={{ display: started ? "block" : "none" }}
+      />
+      {started && (
+        <button
+          type="button"
+          className="intro-skip-btn"
+          onClick={() => skipFnRef.current?.()}
+        >
+          Bỏ qua →
+        </button>
+      )}
+      {started && hasMusic && (
+        <button
+          id="musicControl"
+          type="button"
+          className={`music-control${playing ? " playing" : ""}`}
+          onClick={toggleMusic}
+          aria-label={playing ? "Tạm dừng nhạc" : "Phát nhạc"}
+        >
+          {playing ? "⏸" : "▶"}
+        </button>
+      )}
+    </>
   );
 }

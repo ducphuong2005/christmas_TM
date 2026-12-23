@@ -8,6 +8,9 @@ export const GIFT_CONFIG = {
   // Tên người nhận (hiển thị trên lời chào đầu trang và trên bánh gừng)
   recipientName: "TRÀ MY",
 
+  // 3 dòng chữ hạt sáng (particle text) xuất hiện trong hiệu ứng cây thông
+  introLines: ["MERRY", "CHRISTMAS", "TRÀ MY"],
+
   // Tùy chỉnh nhân vật bánh gừng
   cookie: {
     // Kiểu tóc: "short" | "curly" | "bob"
