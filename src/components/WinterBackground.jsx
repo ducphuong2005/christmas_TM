@@ -1072,6 +1072,49 @@ export default function WinterBackground({ intro, backdropRef, winter, reading, 
     };
   }, [intro, treeScene, weather, reading, onArrived]);
 
+  useEffect(() => {
+    if (intro || treeScene || reading) return;
+    if (matchMedia("(pointer: coarse)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const root = landscapeRef.current;
+    if (!root) return;
+    const planes = [...root.querySelectorAll("[data-depth]")].map((node) => ({
+      node,
+      depth: Number(node.dataset.depth),
+    }));
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let rafId = 0;
+
+    function tick() {
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+      for (const { node, depth } of planes) {
+        const shift = (1 / Math.max(0.55, depth)) * 6;
+        node.style.translate = `${(curX * shift).toFixed(2)}px ${(curY * shift * 0.55).toFixed(2)}px`;
+      }
+      if (Math.hypot(targetX - curX, targetY - curY) > 0.002) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function onMove(e) {
+      targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+      targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("pointermove", onMove);
+      for (const { node } of planes) node.style.removeProperty("translate");
+    };
+  }, [intro, treeScene, reading]);
+
   const aspect = treeImg ? treeImg.width / treeImg.height : 110 / 120;
 
   return (

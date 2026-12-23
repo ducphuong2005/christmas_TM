@@ -1,15 +1,15 @@
 /**
  * ============================================================================
- * CẤU HÌNH MÓN QUÀ GIÁNG SINH
+ * CẤU HÌNH MÓN QUÀ GIÁNG SINH - DÀNH TẶNG TRÀ MY
  * Bạn có thể chỉnh sửa tên, lời chúc, nội dung thư, nhạc và danh sách ảnh tại đây.
  * ============================================================================
  */
 export const GIFT_CONFIG = {
   // Tên người nhận (hiển thị trên lời chào đầu trang và trên bánh gừng)
-  recipientName: "PHƯƠNG THẢO",
+  recipientName: "TRÀ MY",
 
   // 3 dòng chữ hạt sáng (particle text) xuất hiện trong phần intro cây thông
-  introLines: ["MERRY", "CHRISTMAS", "GIA HÂN"],
+  introLines: ["MERRY", "CHRISTMAS", "TRÀ MY"],
 
   // Tùy chỉnh nhân vật bánh gừng
   cookie: {
@@ -28,13 +28,13 @@ export const GIFT_CONFIG = {
 
   // Nội dung lá thư trong phong bì
   letter: {
-    greeting: "Merry Christmas, bé iu của anh!",
+    greeting: "Merry Christmas, Trà My của anh!",
     content: [
-      'Giáng sinh đến rồi! Ông già Noel hỏi anh muốn gì, anh nói: "Anh muốn được ở bên em cả đời!" Ông ấy cười và nói: "Điều đó thì anh phải tự làm, tôi chỉ cho quà thôi!" 😂',
-      "Năm nay anh đã chuẩn bị một món quà đặc biệt cho em. Không phải là nhẫn kim cương hay túi xách hàng hiệu đâu (vì anh chưa đủ tiền 😅), nhưng chắc chắn sẽ làm em cười và cảm động đấy!",
-      "Chúc em một mùa Giáng sinh thật vui vẻ, ăn nhiều bánh kẹo cùng nhau, và đừng quên chụp ảnh selfie với cây thông Noel nhé!",
+      'Giáng sinh đến rồi! Ông già Noel hỏi anh muốn gì, anh nói: "Anh muốn được ở bên Trà My thật lâu!" Ông ấy cười và nói: "Điều đó thì anh phải tự làm, tôi chỉ cho quà thôi!" 😂',
+      "Năm nay anh đã chuẩn bị một món quà nhỏ đặc biệt cho em. Không phải là món quà xa xỉ ngoài kia, nhưng từng hiệu ứng và lời chúc trong này đều là tâm ý anh dành riêng cho em!",
+      "Chúc Trà My một mùa Giáng sinh thật ấm áp, luôn xinh đẹp, rạng rỡ và cười thật nhiều bên anh nhé!",
     ].join("\n\n"),
-    signature: "Anh bé của em ♡",
+    signature: "Dành tặng Trà My ♡",
   },
 
   // Nhạc nền (có thể thay bằng file mp3 khác trong public/assets/musics/)
@@ -53,8 +53,8 @@ export const GIFT_CONFIG = {
     content: [
       "Merry Christmas",
       "Giáng sinh vui vẻ",
-      "Mãi iu Gia Hân❤️",
-      "Giáng sinh có anh 💕",
+      "Thương Trà My thật nhiều ❤️",
+      "Giáng sinh ấm áp bên nhau 💕",
     ],
     images: [
       "/photos/photo-1.png",

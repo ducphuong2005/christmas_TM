@@ -1171,6 +1171,11 @@ export default function GiftDelivery({
             setParcelPose(pose);
           }}
         />
+        {landed && !modalOpen && (
+          <p className="gift-hint-pill" aria-hidden="true">
+            ✨ Kéo để xoay hộp quà · Chạm để mở
+          </p>
+        )}
       </div>
 
       {modalOpen && (

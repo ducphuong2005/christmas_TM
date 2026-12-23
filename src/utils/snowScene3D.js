@@ -253,7 +253,9 @@ function createFloatingContent(scene, { messages, images }, width, camera, white
       glowMesh.scale.set(asset.haloWidth, asset.haloHeight, 1);
       const photoMesh = new THREE.Mesh(planeGeo, asset.photo);
       photoMesh.scale.set(asset.width, asset.height, 1);
+      photoMesh.userData = { photoIndex: idx % cleanImgs.length, photoSrc: src };
       slot.frame = asset;
+      slot.photoMesh = photoMesh;
       slot.node.add(glowMesh, photoMesh);
     });
   }
@@ -422,8 +424,24 @@ function createFloatingContent(scene, { messages, images }, width, camera, white
     return offset;
   }
 
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
   return {
     resize,
+    pickPhoto(clientX, clientY, domEl) {
+      const rect = domEl.getBoundingClientRect();
+      ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+      const targets = photoPool.map((s) => s.photoMesh).filter(Boolean);
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0) {
+        const { photoIndex, photoSrc } = hits[0].object.userData;
+        return { index: photoIndex, src: photoSrc };
+      }
+      return null;
+    },
     update(dt) {
       elapsed += dt;
       for (const w of wishPool) {
@@ -474,7 +492,7 @@ function createFloatingContent(scene, { messages, images }, width, camera, white
   };
 }
 
-export function mountSnowScene(container, { messages, images }, onContextLost) {
+export function mountSnowScene(container, { messages, images }, onContextLost, onPhotoSelect) {
   let scene, camera, renderer, controls, groundGroup, contentCtrl;
   let rafId, lastTime;
   let starLayers = [];
@@ -807,6 +825,23 @@ export function mountSnowScene(container, { messages, images }, onContextLost) {
 
     window.addEventListener("resize", handleResize);
     document.addEventListener("visibilitychange", handleVisibility);
+
+    let downPos = null;
+    function onPointerDown(e) {
+      if (e.isPrimary && e.button === 0) downPos = { x: e.clientX, y: e.clientY };
+    }
+    function onPointerUp(e) {
+      if (!downPos || !e.isPrimary) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (dist < 6 && onPhotoSelect) {
+        const hit = contentCtrl.pickPhoto(e.clientX, e.clientY, renderer.domElement);
+        if (hit) onPhotoSelect(hit.index, hit.src);
+      }
+    }
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+
     handleVisibility();
   } catch (err) {
     dispose();

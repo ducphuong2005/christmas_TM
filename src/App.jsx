@@ -88,19 +88,38 @@ export default function App() {
 
   const backdropRef = useRef(null);
   const audioRef = useRef(null);
+  const fadeRafRef = useRef(0);
   const musicPermRef = useRef({ allowed: false, wanted: true });
 
   const { prime: primeVoice, play: playVoice } = useSantaVoice(GIFT_CONFIG.santaLaughFile);
+
+  const fadeAudioTo = useCallback((el, targetVol, durationMs = 1100) => {
+    cancelAnimationFrame(fadeRafRef.current);
+    const startVol = el.volume;
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / durationMs);
+      el.volume = startVol + (targetVol - startVol) * (p * (2 - p));
+      if (p < 1) fadeRafRef.current = requestAnimationFrame(step);
+    }
+    fadeRafRef.current = requestAnimationFrame(step);
+  }, []);
 
   const syncMusic = useCallback(() => {
     const el = audioRef.current;
     if (!el?.getAttribute("src")) return;
     if (musicPermRef.current.allowed && musicPermRef.current.wanted && !document.hidden) {
-      el.play().catch(() => {});
+      if (el.paused) {
+        el.volume = 0.05;
+        el.play()
+          .then(() => fadeAudioTo(el, 0.85))
+          .catch(() => {});
+      }
     } else {
+      cancelAnimationFrame(fadeRafRef.current);
       el.pause();
     }
-  }, []);
+  }, [fadeAudioTo]);
 
   const setMusicAllowed = useCallback(
     (allowed) => {
@@ -145,8 +164,23 @@ export default function App() {
   useEffect(() => {
     syncMusic();
     document.addEventListener("visibilitychange", syncMusic);
-    return () => document.removeEventListener("visibilitychange", syncMusic);
+    return () => {
+      cancelAnimationFrame(fadeRafRef.current);
+      document.removeEventListener("visibilitychange", syncMusic);
+    };
   }, [syncMusic]);
+
+  // Preload 3D snow scene chunk silently while in village/letter stage
+  useEffect(() => {
+    if (stage !== "letter") return;
+    const load = () => import("./utils/snowScene3D").catch(() => {});
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(load, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(load, 800);
+    return () => window.clearTimeout(id);
+  }, [stage]);
 
   const musicSrc = GIFT_CONFIG.musicFile;
 
