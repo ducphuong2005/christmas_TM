@@ -27,11 +27,11 @@ export const GIFT_CONFIG = {
 
   // Nội dung lá thư trong phong bì
   letter: {
-    greeting: "Merry Christmas, Trà My của anh!",
+    greeting: "Merry Christmas, Trà Myyyy",
     content: [
-      'Giáng sinh đến rồi! Ông già Noel hỏi anh muốn gì, anh nói: "Anh muốn được ở bên Trà My thật lâu!" Ông ấy cười và nói: "Điều đó thì anh phải tự làm, tôi chỉ cho quà thôi!" 😂',
-      "Năm nay anh đã chuẩn bị một món quà nhỏ đặc biệt cho em. Không phải là món quà xa xỉ ngoài kia, nhưng từng hiệu ứng và lời chúc trong này đều là tâm ý anh dành riêng cho em!",
-      "Chúc Trà My một mùa Giáng sinh thật ấm áp, luôn xinh đẹp, rạng rỡ và cười thật nhiều bên anh nhé!",
+      'Giáng sinh đến rồi! Ông già Noel hỏi tớ muốn gì, tớ nói: "Cháu muốn được ở bên Trà Myyyyy!" Ông ấy cười và nói: "Điều đó thì cháu phải tự làm, tôi chỉ cho quà thôi!" 😂',
+      "Năm nay tớ đã chuẩn bị một món quà nhỏ đặc biệt cho cậu. Không phải là món quà xa xỉ ngoài kia, nhưng đó đều là tâm ý tớ dành riêng cho cậuuuuu",
+      "Chúc Trà My một mùa Giáng sinh thật ấm áp, luôn xinh đẹp, rạng rỡ và cười thật nhiều nheeeeeeeeee",
     ].join("\n\n"),
     signature: "Dành tặng Trà My ♡",
   },
