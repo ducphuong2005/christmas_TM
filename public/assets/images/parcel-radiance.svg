@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 160" preserveAspectRatio="none" fill="none" stroke-linecap="round">
+  <defs>
+    <linearGradient id="ice" x1="0" y1="1" x2=".65" y2="0">
+      <stop stop-color="#bbf1ff"/><stop offset=".44" stop-color="#a4ebff"/><stop offset="1" stop-color="#e8faff"/>
+    </linearGradient>
+    <linearGradient id="honey" x1="0" y1="1" x2=".65" y2="0">
+      <stop stop-color="#fff7d6"/><stop offset=".5" stop-color="#ffdc86"/><stop offset="1" stop-color="#fff0c1"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="#fff9dd" stop-opacity=".9"/><stop offset=".18" stop-color="#ffe5a6" stop-opacity=".61"/>
+      <stop offset=".5" stop-color="#b7e8ff" stop-opacity=".28"/><stop offset="1" stop-color="#b1dbff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#cff5ff" stop-opacity=".38"/><stop offset="1" stop-color="#adceff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="arc" d="M200 150C195 101 185 48 146 25 128 14 109 11 91 3"/>
+    <path id="glint" d="M0-5q.7 4.5 4.4 5Q.7.6 0 5.3-.6.7-4.5 0-.6-.7 0-5Z"/>
+    <g id="stream">
+      <use href="#arc" stroke-width="13" opacity=".07"/>
+      <use href="#arc" stroke-width="6" opacity=".19"/>
+      <use href="#arc" stroke-width="2.6" opacity=".58"/>
+      <use href="#arc" stroke-width="1.1"/>
+      <path d="M198 147c-9-49-25-86-53-103-16-10-32-13-45-22" stroke-width=".82" opacity=".75"/>
+    </g>
+  </defs>
+  <ellipse cx="200" cy="110" rx="116" ry="65" fill="url(#mist)"/>
+  <ellipse cx="200" cy="143" rx="78" ry="50" fill="url(#bloom)"/>
+  <ellipse cx="200" cy="150" rx="45" ry="9" fill="url(#bloom)"/>
+  <g stroke="url(#ice)"><use href="#stream"/></g>
+  <g transform="translate(400) scale(-1 1)" stroke="url(#honey)"><use href="#stream"/></g>
+  <g fill="#e4faff"><use href="#glint" transform="translate(117 20) scale(.76)"/><use href="#glint" transform="translate(159 62) scale(.68)"/>
+    <circle cx="139" cy="36" r="1.1"/><circle cx="176" cy="80" r=".9"/><circle cx="184" cy="74" r="1.1"/>
+  </g>
+  <g fill="#fff0b7"><use href="#glint" transform="translate(285 29)"/><use href="#glint" transform="translate(226 84) scale(.68)"/>
+    <circle cx="252" cy="36" r="1.1"/><circle cx="240" cy="64" r="1.2"/><circle cx="268" cy="29" r=".85"/>
+  </g>
+</svg>
