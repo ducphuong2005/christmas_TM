@@ -662,20 +662,122 @@ function EnvelopeArt() {
   );
 }
 
-async function svgUrlToPngBlob(svgUrl) {
-  const img = new Image();
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
     img.onerror = reject;
-    img.src = svgUrl;
+    img.src = src;
   });
-  const c = document.createElement("canvas");
-  c.width = 896;
-  c.height = 1000;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG unavailable"))), "image/png"));
+}
+
+function drawCoverImage(ctx, img, dx, dy, dw, dh) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const scale = Math.max(dw / iw, dh / ih);
+  const sw = dw / scale;
+  const sh = dh / scale;
+  const sx = (iw - sw) / 2;
+  const sy = (ih - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+async function svgLayersToPngBlob(svgNode, faceSrc, portrait) {
+  const hasFacePhoto = Boolean(faceSrc && faceSrc.trim());
+  const isJpegFace = hasFacePhoto && (faceSrc.startsWith("data:image/jpeg;") || /\.(jpe?g)(\?|$)/i.test(faceSrc));
+  const headPhotoMode = portrait?.photoMode === "head" && hasFacePhoto;
+
+  // If using custom photo, composite in 2 vector SVG passes + direct canvas image draw
+  // (avoids iOS WebKit bug where nested <image> inside SVG-as-img is not decoded before canvas drawImage)
+  if (hasFacePhoto) {
+    const backClone = svgNode.cloneNode(true);
+    backClone.setAttribute("width", "896");
+    backClone.setAttribute("height", "1000");
+    backClone.querySelector('[data-layer="face"]')?.remove();
+    backClone.querySelector('[data-layer="accessories"]')?.remove();
+
+    const frontClone = svgNode.cloneNode(true);
+    frontClone.setAttribute("width", "896");
+    frontClone.setAttribute("height", "1000");
+    frontClone.querySelector('[data-layer="dough"]')?.remove();
+    frontClone.querySelector('[data-layer="face"]')?.remove();
+
+    const ser = new XMLSerializer();
+    const backUrl = URL.createObjectURL(new Blob([ser.serializeToString(backClone)], { type: "image/svg+xml;charset=utf-8" }));
+    const frontUrl = URL.createObjectURL(new Blob([ser.serializeToString(frontClone)], { type: "image/svg+xml;charset=utf-8" }));
+
+    try {
+      const [backImg, faceImg, frontImg] = await Promise.all([
+        loadImage(backUrl),
+        loadImage(faceSrc),
+        loadImage(frontUrl),
+      ]);
+
+      const c = document.createElement("canvas");
+      c.width = 896;
+      c.height = 1000;
+      const ctx = c.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+
+      ctx.drawImage(backImg, 0, 0, c.width, c.height);
+
+      // Map SVG viewBox="-13 -32 252 281.25" into 896x1000 canvas
+      const s = 896 / 252;
+      ctx.save();
+      ctx.scale(s, s);
+      ctx.translate(13, 32);
+
+      if (isJpegFace && !headPhotoMode) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(111, 67, 63, 52.5, 0, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(ctx, faceImg, 48, 14.5, 126, 105);
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.ellipse(111, 67, 63, 52.5, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffebc4";
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      } else {
+        const box = headPhotoMode ? [33, -4, 156, 130] : [43, 10.333, 136, 113.333];
+        drawCoverImage(ctx, faceImg, ...box);
+      }
+      ctx.restore();
+
+      ctx.drawImage(frontImg, 0, 0, c.width, c.height);
+
+      return await new Promise((resolve, reject) =>
+        c.toBlob((b) => (b ? resolve(b) : reject(Error("PNG unavailable"))), "image/png")
+      );
+    } finally {
+      URL.revokeObjectURL(backUrl);
+      URL.revokeObjectURL(frontUrl);
+    }
+  }
+
+  const clone = svgNode.cloneNode(true);
+  clone.setAttribute("width", "896");
+  clone.setAttribute("height", "1000");
+  const svgUrl = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" })
+  );
+  try {
+    const img = await loadImage(svgUrl);
+    const c = document.createElement("canvas");
+    c.width = 896;
+    c.height = 1000;
+    const ctx = c.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((resolve, reject) =>
+      c.toBlob((b) => (b ? resolve(b) : reject(Error("PNG unavailable"))), "image/png")
+    );
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
 }
 
 function CookieStickerModalView({ name, portrait, face }) {
@@ -685,52 +787,18 @@ function CookieStickerModalView({ name, portrait, face }) {
 
   useEffect(() => {
     let active = true;
-    let svgUrl;
     let pngUrl;
 
-    async function renderSticker() {
-      const clone = svgRef.current.cloneNode(true);
-      clone.setAttribute("width", "896");
-      clone.setAttribute("height", "1000");
+    svgLayersToPngBlob(svgRef.current, face, portrait)
+      .then((blob) => {
+        if (active) setDownload({ url: (pngUrl = URL.createObjectURL(blob)), type: "png" });
+      })
+      .catch(() => {
+        // Keep live SVG visible if PNG export fails
+      });
 
-      // Inline external <image> hrefs as base64 data URLs so serialized SVG blob can draw onto canvas
-      const imgs = clone.querySelectorAll("image");
-      await Promise.all(
-        Array.from(imgs).map(async (imgEl) => {
-          const href = imgEl.getAttribute("href");
-          if (!href || href.startsWith("data:")) return;
-          try {
-            const res = await fetch(href);
-            const blob = await res.blob();
-            const dataUrl = await new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            });
-            imgEl.setAttribute("href", dataUrl);
-          } catch {
-            // ignore if fetch fails
-          }
-        })
-      );
-
-      if (!active) return;
-      const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
-      svgUrl = URL.createObjectURL(svgBlob);
-      svgUrlToPngBlob(svgUrl)
-        .then((blob) => {
-          if (active) setDownload({ url: (pngUrl = URL.createObjectURL(blob)), type: "png" });
-        })
-        .catch(() => {
-          if (active) setDownload({ url: svgUrl, type: "svg" });
-        });
-    }
-
-    renderSticker();
     return () => {
       active = false;
-      if (svgUrl) URL.revokeObjectURL(svgUrl);
       if (pngUrl) URL.revokeObjectURL(pngUrl);
     };
   }, [name, portrait, face]);

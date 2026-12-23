@@ -71,7 +71,8 @@ export default function GingerbreadCookie({
   svgRef,
   className,
 }) {
-  const uid = useId();
+  const rawUid = useId();
+  const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, "") || "cookie";
   const url = (k) => `url(#${uid}${k})`;
   const scarf = SCARVES[portrait.scarf] || SCARVES.berry;
   const hair = HAIR_FRONT[portrait.hair] ? portrait.hair : "short";
@@ -149,74 +150,80 @@ export default function GingerbreadCookie({
         </pattern>
       </defs>
 
-      <path d={bodyPath} transform="translate(0 2)" fill="#a9663e" stroke="#fff5dc" strokeWidth="7" />
-      <path d={bodyPath} fill={url("dough")} stroke="#ae693e" strokeWidth="2.4" />
-      <path d={bodyPath} fill={url("crumbs")} />
-      <g fill="none" stroke="#ffdfab" strokeWidth="2.1" opacity=".8">
-        <path d="M29 132q0-8 7-11m140-7q8-7 15 .2M64 216q0 10 8 14m70 1q8 2 14-5" />
+      <g data-layer="dough">
+        <path d={bodyPath} transform="translate(0 2)" fill="#a9663e" stroke="#fff5dc" strokeWidth="7" />
+        <path d={bodyPath} fill={url("dough")} stroke="#ae693e" strokeWidth="2.4" />
+        <path d={bodyPath} fill={url("crumbs")} />
+        <g fill="none" stroke="#ffdfab" strokeWidth="2.1" opacity=".8">
+          <path d="M29 132q0-8 7-11m140-7q8-7 15 .2M64 216q0 10 8 14m70 1q8 2 14-5" />
+        </g>
       </g>
 
-      {(clipHeadMode || headPhotoMode) && (
-        <g clipPath={clipHeadMode ? url("head") : undefined}>
-          <image href={face} {...photoBox} preserveAspectRatio="xMidYMid slice" />
-        </g>
-      )}
-      {isJpegFace && !headPhotoMode && (
-        <>
-          <image href={face} x="48" y="14.5" width="126" height="105" clipPath={url("face")} preserveAspectRatio="xMidYMid slice" />
-          <ellipse cx="111" cy="67" rx="63" ry="52.5" fill="none" stroke="#ffebc4" strokeWidth="2.6" />
-        </>
-      )}
+      <g data-layer="face">
+        {(clipHeadMode || headPhotoMode) && (
+          <g clipPath={clipHeadMode ? url("head") : undefined}>
+            <image href={face} {...photoBox} preserveAspectRatio="xMidYMid slice" />
+          </g>
+        )}
+        {isJpegFace && !headPhotoMode && (
+          <>
+            <image href={face} x="48" y="14.5" width="126" height="105" clipPath={url("face")} preserveAspectRatio="xMidYMid slice" />
+            <ellipse cx="111" cy="67" rx="63" ry="52.5" fill="none" stroke="#ffebc4" strokeWidth="2.6" />
+          </>
+        )}
 
-      {!isJpegFace && !headPhotoMode && (
-        <>
-          <g transform={clipHeadMode ? undefined : "translate(111 10) scale(1.28 1.22) translate(-110 -10)"}>
-            <path d={clipHeadMode ? HAIR_PHOTO[hair] : HAIR_FRONT[hair]} fill={url("chocolate")} stroke="#955d39" strokeWidth="1.4" />
-            <path d={clipHeadMode ? HAIR_PHOTO_SHINE[hair] : HAIR_SHINE[hair]} fill="none" stroke="#c08b68" strokeWidth="2" />
-          </g>
-          <path
-            d="m156 45 1.6 4.5 4.7.4-3.5 3 1.1 4.7-4-2.5-4 2.4 1.1-4.6-3.4-3.1 4.7-.4Z"
-            transform={clipHeadMode ? "translate(-6 -17)" : undefined}
-            fill="#ffebaa"
-            stroke="#b88754"
-            strokeWidth="1"
-          />
-        </>
-      )}
-
-      {!hasPhoto && (
-        <>
-          <g fill={url("blush")}>
-            <ellipse cx="68" cy="94" rx="12" ry="7.6" />
-            <ellipse cx="155" cy="94" rx="12" ry="7.6" />
-          </g>
-          <path d="m63 94 2-2m3 3 2-2m81 1 2-2m3 3 2-2" fill="none" stroke="#ffe1c4" strokeWidth="1.6" />
-          <g fill="none" stroke="#8a5136" strokeWidth="2.5">
-            <path d="M78 69q5-4 10-2m46 .4q6-2.5 10 2.5" />
-          </g>
-          <g fill="#483028">
-            <ellipse cx="84" cy="83" rx="6.7" ry="8.4" />
-            <ellipse cx="138" cy="83" rx="6.7" ry="8.4" />
-          </g>
-          <g fill="#fff9e9">
-            <circle cx="82.4" cy="80" r="2.6" />
-            <circle cx="136.4" cy="80" r="2.6" />
-            <circle cx="86.4" cy="86.8" r="1" />
-            <circle cx="140.4" cy="86.8" r="1" />
-          </g>
-          <ellipse cx="111.5" cy="88.5" rx="3.9" ry="2.5" fill="#c88758" />
-          <path d="M102 95q9.5 4 19-.4c-1 8-5 10.7-10 10.7-4.5 0-8-3.5-9-10.3Z" fill="#693a2e" />
-          <path d="M106 102q5-4.7 11-.2-5.1 5.1-11 .2Z" fill="#eea399" />
-          {portrait.glasses && (
-            <g fill="none" stroke="#51404a" strokeWidth="2.8">
-              <ellipse cx="84" cy="82" rx="16.5" ry="14" />
-              <ellipse cx="138" cy="82" rx="16.5" ry="14" />
-              <path d="M100.5 80q10-5.6 21 0m-54-2-9-3m96 3 9-3" />
-              <path d="m71 78 3-4m51 4 3-4" stroke="#fff6de" strokeWidth="1.6" />
+        {!isJpegFace && !headPhotoMode && (
+          <>
+            <g transform={clipHeadMode ? undefined : "translate(111 10) scale(1.28 1.22) translate(-110 -10)"}>
+              <path d={clipHeadMode ? HAIR_PHOTO[hair] : HAIR_FRONT[hair]} fill={url("chocolate")} stroke="#955d39" strokeWidth="1.4" />
+              <path d={clipHeadMode ? HAIR_PHOTO_SHINE[hair] : HAIR_SHINE[hair]} fill="none" stroke="#c08b68" strokeWidth="2" />
             </g>
-          )}
-        </>
-      )}
+            <path
+              d="m156 45 1.6 4.5 4.7.4-3.5 3 1.1 4.7-4-2.5-4 2.4 1.1-4.6-3.4-3.1 4.7-.4Z"
+              transform={clipHeadMode ? "translate(-6 -17)" : undefined}
+              fill="#ffebaa"
+              stroke="#b88754"
+              strokeWidth="1"
+            />
+          </>
+        )}
+
+        {!hasPhoto && (
+          <>
+            <g fill={url("blush")}>
+              <ellipse cx="68" cy="94" rx="12" ry="7.6" />
+              <ellipse cx="155" cy="94" rx="12" ry="7.6" />
+            </g>
+            <path d="m63 94 2-2m3 3 2-2m81 1 2-2m3 3 2-2" fill="none" stroke="#ffe1c4" strokeWidth="1.6" />
+            <g fill="none" stroke="#8a5136" strokeWidth="2.5">
+              <path d="M78 69q5-4 10-2m46 .4q6-2.5 10 2.5" />
+            </g>
+            <g fill="#483028">
+              <ellipse cx="84" cy="83" rx="6.7" ry="8.4" />
+              <ellipse cx="138" cy="83" rx="6.7" ry="8.4" />
+            </g>
+            <g fill="#fff9e9">
+              <circle cx="82.4" cy="80" r="2.6" />
+              <circle cx="136.4" cy="80" r="2.6" />
+              <circle cx="86.4" cy="86.8" r="1" />
+              <circle cx="140.4" cy="86.8" r="1" />
+            </g>
+            <ellipse cx="111.5" cy="88.5" rx="3.9" ry="2.5" fill="#c88758" />
+            <path d="M102 95q9.5 4 19-.4c-1 8-5 10.7-10 10.7-4.5 0-8-3.5-9-10.3Z" fill="#693a2e" />
+            <path d="M106 102q5-4.7 11-.2-5.1 5.1-11 .2Z" fill="#eea399" />
+            {portrait.glasses && (
+              <g fill="none" stroke="#51404a" strokeWidth="2.8">
+                <ellipse cx="84" cy="82" rx="16.5" ry="14" />
+                <ellipse cx="138" cy="82" rx="16.5" ry="14" />
+                <path d="M100.5 80q10-5.6 21 0m-54-2-9-3m96 3 9-3" />
+                <path d="m71 78 3-4m51 4 3-4" stroke="#fff6de" strokeWidth="1.6" />
+              </g>
+            )}
+          </>
+        )}
+      </g>
+
+      <g data-layer="accessories">
 
       {/* Santa hat */}
       <g transform="rotate(-11 109 26)">
@@ -292,8 +299,9 @@ export default function GingerbreadCookie({
         ))}
       </g>
 
-      {/* Heart button */}
-      <path d="M111 198q-13-8-7-13 4-3 7 2 4-6 8-2 5 5-8 13Z" fill={scarf[1]} stroke="#ffe8bf" strokeWidth="1.5" />
+        {/* Heart button */}
+        <path d="M111 198q-13-8-7-13 4-3 7 2 4-6 8-2 5 5-8 13Z" fill={scarf[1]} stroke="#ffe8bf" strokeWidth="1.5" />
+      </g>
     </svg>
   );
 }
