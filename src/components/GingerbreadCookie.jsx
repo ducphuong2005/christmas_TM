@@ -78,7 +78,7 @@ export default function GingerbreadCookie({
   const lines = splitNameLines(name);
 
   const hasPhoto = Boolean(face && face.trim());
-  const isJpegFace = hasPhoto && face.startsWith("data:image/jpeg;");
+  const isJpegFace = hasPhoto && (face.startsWith("data:image/jpeg;") || /\.(jpe?g)(\?|$)/i.test(face));
   const headPhotoMode = portrait.photoMode === "head" && hasPhoto;
   const clipHeadMode = !headPhotoMode && hasPhoto && !isJpegFace;
 

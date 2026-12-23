@@ -22,8 +22,7 @@ export const GIFT_CONFIG = {
     // Chế độ ảnh trên bánh gừng: "face" | "head"
     photoMode: "face",
     // Đường dẫn ảnh khuôn mặt trên bánh gừng (để "" để dùng mặt bánh gừng vẽ tay dễ thương)
-    // Khi thêm ảnh sau, bỏ ảnh vào public/photos/ và đổi thành: "/photos/cookie-face.jpg"
-    faceImage: "",
+    faceImage: "/photos/cookie-face.jpg",
   },
 
   // Nội dung lá thư trong phong bì
@@ -57,11 +56,17 @@ export const GIFT_CONFIG = {
       "Giáng sinh ấm áp bên nhau 💕",
     ],
     images: [
-      "/photos/photo-1.png",
-      "/photos/photo-2.png",
-      "/photos/photo-3.png",
-      "/photos/photo-4.png",
-      "/photos/photo-5.png",
+      "/photos/photo-1.jpg",
+      "/photos/photo-2.jpg",
+      "/photos/photo-3.jpg",
+      "/photos/photo-4.jpg",
+      "/photos/photo-5.jpg",
+      "/photos/photo-6.jpg",
+      "/photos/photo-7.jpg",
+      "/photos/photo-8.jpg",
+      "/photos/photo-9.jpg",
+      "/photos/photo-10.jpg",
+      "/photos/photo-11.jpg",
     ],
   },
 };

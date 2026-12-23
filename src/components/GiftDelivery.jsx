@@ -684,23 +684,53 @@ function CookieStickerModalView({ name, portrait, face }) {
   const [download, setDownload] = useState(null);
 
   useEffect(() => {
-    const clone = svgRef.current.cloneNode(true);
-    clone.setAttribute("width", "896");
-    clone.setAttribute("height", "1000");
-    const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
-    const svgUrl = URL.createObjectURL(svgBlob);
     let active = true;
+    let svgUrl;
     let pngUrl;
-    svgUrlToPngBlob(svgUrl)
-      .then((blob) => {
-        if (active) setDownload({ url: (pngUrl = URL.createObjectURL(blob)), type: "png" });
-      })
-      .catch(() => {
-        if (active) setDownload({ url: svgUrl, type: "svg" });
-      });
+
+    async function renderSticker() {
+      const clone = svgRef.current.cloneNode(true);
+      clone.setAttribute("width", "896");
+      clone.setAttribute("height", "1000");
+
+      // Inline external <image> hrefs as base64 data URLs so serialized SVG blob can draw onto canvas
+      const imgs = clone.querySelectorAll("image");
+      await Promise.all(
+        Array.from(imgs).map(async (imgEl) => {
+          const href = imgEl.getAttribute("href");
+          if (!href || href.startsWith("data:")) return;
+          try {
+            const res = await fetch(href);
+            const blob = await res.blob();
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            imgEl.setAttribute("href", dataUrl);
+          } catch {
+            // ignore if fetch fails
+          }
+        })
+      );
+
+      if (!active) return;
+      const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
+      svgUrl = URL.createObjectURL(svgBlob);
+      svgUrlToPngBlob(svgUrl)
+        .then((blob) => {
+          if (active) setDownload({ url: (pngUrl = URL.createObjectURL(blob)), type: "png" });
+        })
+        .catch(() => {
+          if (active) setDownload({ url: svgUrl, type: "svg" });
+        });
+    }
+
+    renderSticker();
     return () => {
       active = false;
-      URL.revokeObjectURL(svgUrl);
+      if (svgUrl) URL.revokeObjectURL(svgUrl);
       if (pngUrl) URL.revokeObjectURL(pngUrl);
     };
   }, [name, portrait, face]);
