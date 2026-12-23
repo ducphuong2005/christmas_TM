@@ -2132,7 +2132,7 @@ export function createTreeScene(canvas, isCoarse) {
 
     const time = tick / 30;
     const cam = treeCameraAt(Math.min(time, 9), width, height, isCoarse);
-    const arr = firRect ? smoothstep(0, 3.2, time - 9) : 0;
+    const arr = firRect ? smoothstep(0, 2.2, time - 9) : 0;
     const sceneFade = 1 - smoothstep(0.015, 0.83, arr);
 
     if (firRect) {
@@ -2341,7 +2341,7 @@ export function createTreeScene(canvas, isCoarse) {
     },
     renderArrival(sec, firRect, projector) {
       renderFrame(9 + sec, firRect, projector);
-      return sec >= 3.2;
+      return sec >= 2.2;
     },
     winterTree: baked.villageTree,
     weather: createWeatherController(ctx, weather, baked.tree.width, starHalo, isCoarse),
@@ -2544,9 +2544,9 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
     }
   }
 
-  const interval = isCoarse ? 2200 : 2400;
-  const cues = [500, 500 + interval, 900 + 2 * interval, 1400 + 3 * interval];
-  const totalMs = cues[3] + 1000;
+  const interval = isCoarse ? 1750 : 1900;
+  const cues = [80, 80 + interval, 180 + 2 * interval, 320 + 3 * interval];
+  const totalMs = cues[3] + 850;
 
   let treeScene,
     words,
@@ -2555,12 +2555,21 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
     lastTs,
     lastVideoTs,
     rafId,
+    bakeTimer,
     running = false,
     useFallback = false;
 
   function ensureTreeScene() {
     if (treeScene === undefined) treeScene = createTreeScene(treeCanvas, isCoarse);
     treeScene?.resize(particleCanvas.width, particleCanvas.height);
+  }
+
+  function scheduleTreeBake() {
+    if (treeScene !== undefined || bakeTimer !== undefined) return;
+    bakeTimer = window.setTimeout(() => {
+      bakeTimer = undefined;
+      if (words) ensureTreeScene();
+    }, 900);
   }
 
   function resize(w, h) {
@@ -2577,11 +2586,11 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
   function prepare(w, h, withVideo = true) {
     resize(w, h);
     if (withVideo) preloadIntroVideo(videoEl);
-    if (onFinish || !withVideo) {
+    if (!withVideo) {
       ensureTreeScene();
-      treeScene?.render(9 * +!!withVideo);
+      treeScene?.render(0);
+      videoEl.style.opacity = "0";
     }
-    if (!withVideo) videoEl.style.opacity = "0";
   }
 
   function switchToFallback() {
@@ -2596,7 +2605,7 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
     const dt = Math.max(0, now - lastTs);
     lastTs = now;
     const vidMs = 1000 * videoEl.currentTime;
-    const stalled = !videoEl.ended && vidMs <= elapsed && now - lastVideoTs > 3000;
+    const stalled = !videoEl.ended && vidMs <= elapsed && now - lastVideoTs > 1500;
     if (!useFallback && (videoEl.error || stalled)) switchToFallback();
     if (useFallback || videoEl.ended) {
       elapsed += dt;
@@ -2621,6 +2630,7 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
 
     if (syncToVideo ? videoEl.ended : elapsed >= totalMs) {
       pause();
+      ensureTreeScene();
       if (syncToVideo) treeScene?.captureFilmFrame(videoEl);
       words = null;
       onFinish?.(treeScene);
@@ -2632,6 +2642,8 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
   function pause() {
     running = false;
     cancelAnimationFrame(rafId);
+    window.clearTimeout(bakeTimer);
+    bakeTimer = undefined;
     videoEl.pause();
   }
 
@@ -2640,9 +2652,11 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
     running = true;
     lastTs = lastVideoTs = performance.now();
     if (!useFallback && !videoEl.ended) {
+      videoEl.playbackRate = 1.25;
       videoEl.play().catch((err) => {
         if (running && err?.name !== "AbortError") switchToFallback();
       });
+      scheduleTreeBake();
     }
     rafId = requestAnimationFrame(loop);
   }
@@ -2657,7 +2671,7 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
       useFallback = false;
       dots.length = 0;
       pctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
-      prepare(w, h);
+      prepare(w, h, !fallbackOnly);
       if (fallbackOnly) {
         switchToFallback();
       } else {
@@ -2666,6 +2680,15 @@ export function createIntroPlayback(particleCanvas, treeCanvas, videoEl, isCoars
         videoEl.style.opacity = "1";
       }
       resume();
+    },
+    skip() {
+      pause();
+      ensureTreeScene();
+      if (!useFallback && videoEl.readyState >= 2) {
+        treeScene?.captureFilmFrame(videoEl);
+      }
+      words = null;
+      onFinish?.(treeScene);
     },
     pause,
     resume,

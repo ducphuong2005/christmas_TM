@@ -95,8 +95,8 @@ export default function StartOverlay({
   const particleCanvasRef = useRef(null);
   const videoRef = useRef(null);
   const startFnRef = useRef(null);
+  const skipFnRef = useRef(null);
   const [started, setStarted] = useState(false);
-  const [status, setStatus] = useState("loading");
 
   useEffect(() => {
     document.body.classList.add("intro-stage");
@@ -104,8 +104,6 @@ export default function StartOverlay({
   }, []);
 
   useEffect(() => {
-    let idleId;
-    let fallbackTimer;
     const pCanvas = particleCanvasRef.current;
     const treeCanvas = backdropRef.current;
     const vid = videoRef.current;
@@ -118,28 +116,6 @@ export default function StartOverlay({
     let active = false;
     let pendingWords = null;
     let useFallback = false;
-    let prepared = false;
-    let timedOut = false;
-
-    function computeState() {
-      if (reducedMotion.matches || !engine) return "skip";
-      if (!prepared) return "loading";
-      if (!vid.error && vid.readyState >= vid.HAVE_ENOUGH_DATA) return "ready";
-      if (vid.error || timedOut) return "fallback";
-      return "loading";
-    }
-
-    function syncStatus() {
-      if (!active) setStatus(computeState());
-    }
-
-    function doPrepare() {
-      idleId = undefined;
-      if (active || reducedMotion.matches || document.hidden) return;
-      engine.prepare(window.innerWidth, window.innerHeight);
-      prepared = true;
-      syncStatus();
-    }
 
     function handleResize() {
       if (active) engine?.resize(window.innerWidth, window.innerHeight);
@@ -149,19 +125,7 @@ export default function StartOverlay({
       if (!active) {
         if (engine && !reducedMotion.matches && !document.hidden) {
           preloadIntroVideo(vid);
-          if (!prepared && idleId === undefined) {
-            idleId = window.requestIdleCallback
-              ? window.requestIdleCallback(doPrepare, { timeout: 400 })
-              : window.setTimeout(doPrepare, 0);
-          }
-          if (fallbackTimer === undefined) {
-            fallbackTimer = window.setTimeout(() => {
-              timedOut = true;
-              syncStatus();
-            }, 6000);
-          }
         }
-        syncStatus();
         return;
       }
       onActive(!document.hidden);
@@ -184,40 +148,34 @@ export default function StartOverlay({
     }
 
     startFnRef.current = (wList) => {
-      const s = computeState();
-      if (active || s === "loading") {
-        syncStatus();
-        return;
-      }
-      useFallback = s === "fallback";
+      if (active) return;
+      useFallback = Boolean(vid.error);
       pendingWords = wList;
       active = true;
       setStarted(true);
       handleVisibility();
     };
 
-    const events = ["canplaythrough", "progress", "waiting", "emptied", "error", "suspend"];
-    events.forEach((ev) => vid.addEventListener(ev, syncStatus));
+    skipFnRef.current = () => {
+      if (!active) return;
+      engine?.skip();
+    };
+
     reducedMotion.addEventListener("change", handleVisibility);
     window.addEventListener("resize", handleResize);
     document.addEventListener("visibilitychange", handleVisibility);
     handleVisibility();
 
     return () => {
-      events.forEach((ev) => vid.removeEventListener(ev, syncStatus));
-      window.clearTimeout(fallbackTimer);
-      if (window.requestIdleCallback) window.cancelIdleCallback(idleId);
-      else window.clearTimeout(idleId);
       engine?.dispose();
       pCanvas.width = pCanvas.height = 0;
       startFnRef.current = null;
+      skipFnRef.current = null;
       reducedMotion.removeEventListener("change", handleVisibility);
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [backdropRef, onFinish, onActive]);
-
-  const busy = status === "loading";
 
   return (
     <>
@@ -252,12 +210,10 @@ export default function StartOverlay({
               type="button"
               id="start-button"
               className="start-button"
-              disabled={busy || started}
-              aria-busy={busy}
+              disabled={started}
               onClick={() => startFnRef.current?.(words)}
             >
-              {status === "fallback" ? "Xem bản dự phòng" : "Đi cùng ông"}{" "}
-              <span aria-hidden="true">{busy ? "…" : "→"}</span>
+              Đi cùng ông <span aria-hidden="true">→</span>
             </button>
           </div>
         </div>
@@ -276,6 +232,15 @@ export default function StartOverlay({
         className="canvas"
         style={{ display: started ? "block" : "none" }}
       />
+      {started && (
+        <button
+          type="button"
+          className="intro-skip-btn"
+          onClick={() => skipFnRef.current?.()}
+        >
+          Bỏ qua →
+        </button>
+      )}
       {started && hasMusic && (
         <button
           id="musicControl"
