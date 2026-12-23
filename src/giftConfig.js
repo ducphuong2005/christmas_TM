@@ -8,9 +8,6 @@ export const GIFT_CONFIG = {
   // Tên người nhận (hiển thị trên lời chào đầu trang và trên bánh gừng)
   recipientName: "TRÀ MY",
 
-  // 3 dòng chữ hạt sáng (particle text) xuất hiện trong phần intro cây thông
-  introLines: ["MERRY", "CHRISTMAS", "TRÀ MY"],
-
   // Tùy chỉnh nhân vật bánh gừng
   cookie: {
     // Kiểu tóc: "short" | "curly" | "bob"
@@ -41,9 +38,6 @@ export const GIFT_CONFIG = {
 
   // Âm thanh ông già Noel cười khi xe tuần lộc bay qua
   santaLaughFile: "/assets/musics/santa-laugh.mp3",
-
-  // Video intro cây thông (tự động fallback sang hiệu ứng cây thông 2D nếu không tải được)
-  introVideoFile: "/assets/videos/intro-tree.mp4",
 
   // Món quà cuối cùng: Không gian tuyết 3D với lời chúc & ảnh kỷ niệm bay lơ lửng
   // Khi bạn thêm ảnh thật sau, chỉ cần copy ảnh vào thư mục public/photos/
